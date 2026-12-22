@@ -15,6 +15,8 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.particle.EndRodParticle;
 
 public class RamiroClient implements ClientModInitializer {
+    private boolean skinChecked = false;
+
     private static KeyMapping register(String name, String keyName) {
         InputConstants.Key key = InputConstants.getKey(keyName);
         return KeyMappingHelper.registerKeyMapping(
@@ -32,18 +34,28 @@ public class RamiroClient implements ClientModInitializer {
         RamiroMod.MATH.forEach(type ->
                 ParticleProviderRegistry.getInstance().register(type, EndRodParticle.Provider::new));
 
-        ClientPlayNetworking.registerGlobalReceiver(Payloads.RoleSync.TYPE, (p, ctx) -> ClientState.roles(p.players()));
+        ClientPlayNetworking.registerGlobalReceiver(Payloads.RoleSync.TYPE, (p, ctx) -> {
+            ClientState.roles(p.players());
+            skinChecked = false;
+        });
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Effect.TYPE, (p, ctx) -> ClientState.effect(p.kind(), p.value()));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Cooldown.TYPE, (p, ctx) -> ClientState.cooldown(p.ability(), p.ticks()));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Question.TYPE, (p, ctx) -> ClientState.question(p.difficulty(), p.text()));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Dismantle.TYPE,
                 (p, ctx) -> ClientState.dismantle(p.entityId(), p.mode(), p.duration()));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientState.reset());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            ClientState.reset();
+            skinChecked = false;
+        });
 
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
             if (ClientState.lock > 0) KeyMapping.releaseAll();
         });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (!skinChecked && mc.getResourceManager() != null) {
+                SkinOverride.refreshModel(mc);
+                skinChecked = true;
+            }
             for (KeyMapping key : menuKeys) {
                 while (key.consumeClick()) {
                     if (ClientState.localIsRamiro(mc)) mc.gui.setScreen(new AbilityScreen());
