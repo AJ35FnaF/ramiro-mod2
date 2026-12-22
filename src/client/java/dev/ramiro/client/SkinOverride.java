@@ -6,11 +6,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.InputStream;
 import java.util.UUID;
 
 public final class SkinOverride {
+    private static final Logger LOGGER = LoggerFactory.getLogger("ramiro");
     private static final String SKIN_PATH = "textures/entity/ramiro_skin.png";
     private static final ClientAsset.ResourceTexture BODY =
             new ClientAsset.ResourceTexture(RamiroMod.id(SKIN_PATH));
@@ -25,14 +28,14 @@ public final class SkinOverride {
     static void refreshModel(Minecraft mc) {
         var resource = mc.getResourceManager().getResource(RamiroMod.id(SKIN_PATH));
         if (resource.isEmpty()) {
-            RamiroMod.LOGGER.warn("No se encontro la textura {} en el ResourceManager", SKIN_PATH);
+            LOGGER.warn("No se encontro la textura {} en el ResourceManager", SKIN_PATH);
             return;
         }
         try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
             boolean slim = image.getWidth() == 64 && image.getHeight() == 64 && (image.getPixel(54, 20) >>> 24) == 0;
             model = slim ? PlayerModelType.SLIM : PlayerModelType.WIDE;
         } catch (Exception e) {
-            RamiroMod.LOGGER.warn("Error leyendo {} para detectar modelo slim/wide", SKIN_PATH, e);
+            LOGGER.warn("Error leyendo {} para detectar modelo slim/wide", SKIN_PATH, e);
             model = PlayerModelType.WIDE;
         }
     }
