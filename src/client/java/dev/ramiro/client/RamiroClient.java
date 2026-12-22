@@ -11,16 +11,13 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.EndRodParticle;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 public class RamiroClient implements ClientModInitializer {
     private boolean skinLoaded = false;
+    private int skinRetryTicks = 0;
 
     private static KeyMapping register(String name, String keyName) {
         InputConstants.Key key = InputConstants.getKey(keyName);
@@ -45,15 +42,10 @@ public class RamiroClient implements ClientModInitializer {
         RamiroMod.MATH.forEach(type ->
                 ParticleProviderRegistry.getInstance().register(type, EndRodParticle.Provider::new));
 
-        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloader(
-                RamiroMod.id("skin_reload"),
-                (ResourceManagerReloadListener) (ResourceManager manager) ->
-                        refreshSkin(Minecraft.getInstance())
-        );
-
         ClientPlayNetworking.registerGlobalReceiver(Payloads.RoleSync.TYPE, (p, ctx) -> {
             ClientState.roles(p.players());
             skinLoaded = false;
+            skinRetryTicks = 0;
             refreshSkin(Minecraft.getInstance());
         });
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Effect.TYPE, (p, ctx) -> ClientState.effect(p.kind(), p.value()));
@@ -64,6 +56,7 @@ public class RamiroClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ClientState.reset();
             skinLoaded = false;
+            skinRetryTicks = 0;
         });
 
         ClientTickEvents.START_CLIENT_TICK.register(mc -> {
@@ -71,7 +64,12 @@ public class RamiroClient implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (!skinLoaded && mc.level != null) {
-                refreshSkin(mc);
+                if (skinRetryTicks <= 0) {
+                    refreshSkin(mc);
+                    skinRetryTicks = 20;
+                } else {
+                    skinRetryTicks--;
+                }
             }
             for (KeyMapping key : menuKeys) {
                 while (key.consumeClick()) {
