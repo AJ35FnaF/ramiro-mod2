@@ -42,7 +42,7 @@ public final class Abilities {
 
     static void push(LivingEntity t, double x, double y, double z) {
         t.setDeltaMovement(x, y, z);
-        t.hurtMarked = true;
+        t.syncVelocity = true;
         if (t instanceof ServerPlayer sp) sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
     }
 
